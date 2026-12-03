@@ -125,46 +125,6 @@ All user settings live in [`config.json`](config.json); the scripts themselves
 do not need editing. Relative paths are resolved from the folder you run the
 scripts in. The default setup is for the **Greater Horn of Africa (GHA)**:
 
-```json
-{
-  "run": {
-    "forecast_date": "today",
-    "init_time": "00",
-    "timezone_offset_hours": 3
-  },
-  "domain": {
-    "lat_min": -12.5,
-    "lat_max": 23.5,
-    "lon_min": 21,
-    "lon_max": 52,
-    "admin0_shapefile": "../../data/shapefiles/gha/gha_admin0.shp",
-    "admin1_shapefile": "../../data/shapefiles/gha/gha_admin1.shp"
-  },
-  "download": {
-    "resolution": "0p1",
-    "source": "ecmwf"
-  },
-  "paths": {
-    "grib_dir": "ecmwf_forecasts_{date}",
-    "wbgt_input": "ecmwf_forecasts4wbgt_{date}.nc",
-    "forecast_dir": "forecasts",
-    "plot_dir": "plots"
-  },
-  "postproc": {
-    "variables": ["WBGT_tmax", "WBGT_tmin"],
-    "threshold_degC": 29.0,
-    "categories": [
-      {"name": "Low",       "upper": 25, "advice": "normal activity",      "color": "#4daf4a"},
-      {"name": "Moderate",  "upper": 28, "advice": "stay hydrated",        "color": "#ffff33"},
-      {"name": "High",      "upper": 30, "advice": "limit exertion",       "color": "#ff7f00"},
-      {"name": "Very high", "upper": 32, "advice": "curtail outdoor work", "color": "#e41a1c"},
-      {"name": "Extreme",   "upper": 60, "advice": "avoid outdoor work",   "color": "#7f0000"}
-    ],
-    "dpi": 200
-  }
-}
-```
-
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `run.forecast_date` | `"today"` | Forecast date to download and process: `"today"` or a fixed date `"YYYYMMDD"` to re-run a past forecast |
