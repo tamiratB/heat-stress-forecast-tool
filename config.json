@@ -1,6 +1,6 @@
 {
   "run": {
-    "forecast_date": "20261201",
+    "forecast_date": "today",
     "init_time": "00",
     "timezone_offset_hours": 3
   },
