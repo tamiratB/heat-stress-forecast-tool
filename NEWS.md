@@ -20,10 +20,6 @@ Newest entries first. Dates are release/commit dates (EAT).
 
 ### Changed
 
-- **One download script again.** `download_ecmwf_open-data_forecast_0p10.py`
-  and `download_ecmwf_open-data_forecast_0p25.py` are merged into
-  `download_ecmwf_open-data_forecast.py`; `download.resolution` (`"0p1"` or
-  `"0p25"`) picks the data. `run_heatStress.sh` calls the merged script.
 - **Domain extent is defined once.** Pre-processing and post-processing both
   read it from `config.json`, so the cut-out region and the map extent can no
   longer disagree.
