@@ -8,6 +8,7 @@ venv/
 .env/
 .conda/
 ecmwf_forecasts*
+plots*
 
 # Scientific data
 *.nc
