@@ -12,16 +12,16 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from datetime import datetime
+from config import CONFIG, FORECAST_DATE, path
 
 # ----------------------------------------------------------
 # User settings
 # ----------------------------------------------------------
 # domain extent
-lat_min, lat_max = -12.5, 23.5
-lon_min, lon_max = 21, 52
-
+lat_min, lat_max = CONFIG["domain"]["lat_min"], CONFIG["domain"]["lat_max"]
+lon_min, lon_max = CONFIG["domain"]["lon_min"], CONFIG["domain"]["lon_max"]
 # ---------------------------------------------------------
-today = datetime.now().strftime("%Y%m%d")
+today = FORECAST_DATE.strftime("%Y%m%d")
 
 print(f"Processing input forecast data for {today}...")
 
@@ -79,7 +79,7 @@ def step_of(fname):
     return int(fname.rsplit("_", 1)[-1].split(".")[0])
 
 
-data_dir = f"ecmwf_forecasts_{today}"
+data_dir = path("grib_dir")
 files = sorted(glob.glob(f"{data_dir}/ECMWF_sfc_*.grib2"))
 files_wk12 = [f for f in files if 3 <= step_of(f) <= 144]   # 3-hourly segment
 files_wk34 = [f for f in files if step_of(f) >= 150]        # 6-hourly segment
@@ -164,6 +164,8 @@ rh_tmin = calc_rh(tmin, d2m)
 
 print("Merging variables...")
 
+grid_res = abs(float(ds_surface.latitude[1] - ds_surface.latitude[0]))
+
 ds = xr.Dataset(
     {
         "t2max": tmax.assign_attrs({
@@ -219,7 +221,7 @@ ds = xr.Dataset(
     attrs={
             "title": "6-hourly meteorological variables for day/night heat stress analysis",
             "institution": "IGAD Climate Prediction and Application Center - ICPAC",
-            "source": "ECMWF real-time forecast data from the IFS (open-data, 0.25 deg)",
+            "source": f"ECMWF real-time forecast data from the IFS (open-data, {grid_res:g} deg)",
             "history": f"Created on {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} UTC",
             "references": "https://www.ecmwf.int/en/forecasts/datasets/open-data; https://doi.org/10.21957/open-data",
             "Conventions": "CF-1.8",
@@ -230,7 +232,7 @@ ds = xr.Dataset(
 drop_vars = [v for v in ["surface", "heightAboveGround", "valid_time"] if v in ds.variables]
 ds = ds.drop_vars(drop_vars, errors="ignore")
 
-out_file = f"ecmwf_forecasts4wbgt_{today}.nc"
+out_file = path("wbgt_input")
 
 print("Writing output file...")
 encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}

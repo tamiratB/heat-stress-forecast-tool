@@ -16,6 +16,20 @@ inputs required by the forecasting system, computes gridded **daytime and nightt
 with the Liljegren et al. (2008) method, and produces weekly heat-stress summary
 and operational category maps.
 
+> **New (October 2026): high-resolution 0.1° (~9 km) forecasts.** On
+> 20 October 2026 ECMWF released its IFS open-data forecasts at 0.1° resolution,
+> free for public use under CC BY 4.0
+> ([announcement](https://www.ecmwf.int/en/forecasts/datasets/open-data)).
+> The tool has been upgraded to use this data and downloads it by default. Users
+> who want to continue with the 0.25° version can switch with one setting in
+> [`config.json`](config.json) (`"resolution": "0p25"`). See [`NEWS.md`](NEWS.md)
+> for details.
+
+> **New (December 2026): one settings file.** All user settings (forecast date,
+> time zone, domain, shapefiles, resolution, folders and map options) are now in
+> [`config.json`](config.json), set up by default for the Greater Horn of Africa.
+> The scripts no longer need editing; see [Configuration](#configuration).
+
 > Maintained by the IGAD Climate Prediction and Applications Centre (**ICPAC**).
 
 ---
@@ -24,7 +38,9 @@ and operational category maps.
 
 | File | Role |
 |------|------|
-| `download_ecmwf_open-data_forecast.py` | Download ECMWF open-data surface GRIB2 fields per forecast step |
+| `config.json` | **User settings** for all stages: forecast date, time zone, domain, shapefiles, resolution, folders, map options |
+| `config.py` | Reads `config.json` for the scripts below |
+| `download_ecmwf_open-data_forecast.py` | Download ECMWF open-data surface GRIB2 fields (0.1° or 0.25°) per forecast step |
 | `preproc_ecmwf2wbgt.py` | Build the continuous 6-hourly WBGT input fields (day/night: T, RH, wind, pressure, radiation) |
 | `calc_spatial_WBGT_forecast.py` | Compute gridded daytime/nighttime WBGT (driver script) |
 | `wbgt_functions.py` | WBGT library for solver |
@@ -38,7 +54,7 @@ and operational category maps.
 
 ```mermaid
 flowchart TD
-    A[ECMWF open-data<br/>IFS 0.25 deg GRIB2] -->|download_ecmwf_open-data_forecast.py| B[ecmwf_forecasts_YYYYMMDD/]
+    A[ECMWF open-data<br/>IFS 0.1 or 0.25 deg GRIB2] -->|download_ecmwf_open-data_forecast.py| B[ecmwf_forecasts_YYYYMMDD/]
     B -->|preproc_ecmwf2wbgt.py| C[ecmwf_forecasts4wbgt_YYYYMMDD.nc]
     C -->|calc_spatial_WBGT_forecast.py| D[WBGT_forecast_output_YYYY-MM-DD.nc]
     D -->|postproc_WBGT_weekly_forecast.py| E[Weekly forecast PNG maps in plots/]
@@ -97,29 +113,126 @@ export MPLBACKEND=Agg
 ```
 
 **Admin boundary shapefiles** are required by the post-processing step (to mask
-and clip maps to the region of interest). They are not bundled here. Point the
-`ADMIN0` / `ADMIN1` paths in `postproc_WBGT_weekly_forecast.py` at your own
-shapefiles (default: `/data/shapefiles/gha/gha_admin0.shp` and `..._admin1.shp`).
+and clip maps to the region of interest). They are not bundled here. Set
+`admin0_shapefile` / `admin1_shapefile` in `config.json` to your own shapefiles
+(default: `../../data/shapefiles/gha/gha_admin0.shp` and `..._admin1.shp`).
+
+---
+
+## Configuration
+
+All user settings live in [`config.json`](config.json); the scripts themselves
+do not need editing. Relative paths are resolved from the folder you run the
+scripts in. The default setup is for the **Greater Horn of Africa (GHA)**:
+
+```json
+{
+  "run": {
+    "forecast_date": "today",
+    "init_time": "00",
+    "timezone_offset_hours": 3
+  },
+  "domain": {
+    "lat_min": -12.5,
+    "lat_max": 23.5,
+    "lon_min": 21,
+    "lon_max": 52,
+    "admin0_shapefile": "../../data/shapefiles/gha/gha_admin0.shp",
+    "admin1_shapefile": "../../data/shapefiles/gha/gha_admin1.shp"
+  },
+  "download": {
+    "resolution": "0p1",
+    "source": "ecmwf"
+  },
+  "paths": {
+    "grib_dir": "ecmwf_forecasts_{date}",
+    "wbgt_input": "ecmwf_forecasts4wbgt_{date}.nc",
+    "forecast_dir": "forecasts",
+    "plot_dir": "plots"
+  },
+  "postproc": {
+    "variables": ["WBGT_tmax", "WBGT_tmin"],
+    "threshold_degC": 29.0,
+    "categories": [
+      {"name": "Low",       "upper": 25, "advice": "normal activity",      "color": "#4daf4a"},
+      {"name": "Moderate",  "upper": 28, "advice": "stay hydrated",        "color": "#ffff33"},
+      {"name": "High",      "upper": 30, "advice": "limit exertion",       "color": "#ff7f00"},
+      {"name": "Very high", "upper": 32, "advice": "curtail outdoor work", "color": "#e41a1c"},
+      {"name": "Extreme",   "upper": 60, "advice": "avoid outdoor work",   "color": "#7f0000"}
+    ],
+    "dpi": 200
+  }
+}
+```
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `run.forecast_date` | `"today"` | Forecast date to download and process: `"today"` or a fixed date `"YYYYMMDD"` to re-run a past forecast |
+| `run.init_time` | `"00"` | Forecast initialization time (UTC) |
+| `run.timezone_offset_hours` | `3` | Hours added to UTC to get local time for daily maxima and week boundaries (3 = East Africa Time) |
+| `domain.lat_min` / `lat_max` / `lon_min` / `lon_max` | `-12.5` / `23.5` / `21` / `52` | Region cut from the global forecast and shown on the maps (Greater Horn of Africa) |
+| `domain.admin0_shapefile` | `../../data/shapefiles/gha/gha_admin0.shp` | Outer boundary used to mask and clip the maps |
+| `domain.admin1_shapefile` | `../../data/shapefiles/gha/gha_admin1.shp` | Boundaries drawn on the maps |
+| `download.resolution` | `"0p1"` | `"0p1"` (0.1°, ~9 km) or `"0p25"` (0.25°, ~28 km) |
+| `download.source` | `"ecmwf"` | `"ecmwf"`, or a cloud copy: `"aws"`, `"azure"`, `"google"` |
+| `paths.grib_dir` | `ecmwf_forecasts_{date}` | Folder for downloaded GRIB2 files (`{date}` becomes YYYYMMDD) |
+| `paths.wbgt_input` | `ecmwf_forecasts4wbgt_{date}.nc` | Pre-processed WBGT input file |
+| `paths.forecast_dir` | `forecasts` | Folder for the WBGT forecast NetCDF |
+| `paths.plot_dir` | `plots` | Folder for the PNG maps |
+| `postproc.variables` | `["WBGT_tmax", "WBGT_tmin"]` | Daytime and/or nighttime WBGT to map |
+| `postproc.threshold_degC` | `29.0` | Threshold for the exceedance-frequency map |
+| `postproc.categories` | 5 bands | Heat-stress bands: `name`, `upper` limit (°C), `advice`, `color`. The WBGT ranges in the legend are built from the `upper` limits |
+| `postproc.dpi` | `200` | Resolution of the saved PNG maps |
+
+Map gridline labels are placed automatically to suit the domain.
+
+**Using another region.** Change the four `domain` limits and point
+`admin0_shapefile` / `admin1_shapefile` at shapefiles covering the same region.
+Adjust `timezone_offset_hours` if the region is not in UTC+3.
 
 ---
 
 ## Usage
 
-Run the four stages in order. Each stage stamps its output with the current date,
-so a same-day run chains automatically.
+Run the four stages in order. Each stage uses the forecast date from
+`config.json` (`"today"` by default), so a same-day run chains automatically.
 
 ### 1. Download ECMWF open-data forecasts
 
-To download the ECMWF forecast data used by this tool, run the download script below. The ECMWF API client is installed automatically during the installation process.
-
-ECMWF allows anonymous access to its open forecast data. However, for improved reliability and a better quality of service, it is recommended that you register for an ECMWF account and obtain an API key by following the instructions provided in the ECMWF API documentation: [ECMWF API Client GitHub repository](https://github.com/ecmwf/ecmwf-opendata) and [ECMWF Web API documentation](https://www.ecmwf.int/en/computing/software/ecmwf-web-api).
 ```bash
 python download_ecmwf_open-data_forecast.py
 ```
-Downloads the **00 UTC** run to `./ecmwf_forecasts_YYYYMMDD/` as per-step GRIB2
-files (`2d, 10u, 10v, sp, ssrd` at all steps; `mx2t3/mn2t3` at 3-hourly steps,
+
+Downloads the run set by `run.init_time` (**00 UTC** by default) at the
+resolution set by `download.resolution`:
+
+| `resolution` | Grid | Notes |
+|--------------|------|-------|
+| `"0p1"` | **0.1°** (~9 km) | Default. Available from 20 October 2026, published about 2 h after the 0.25° data. |
+| `"0p25"` | 0.25° (~28 km) | Original resolution. Smaller files, faster WBGT computation. |
+
+Files go to `./ecmwf_forecasts_YYYYMMDD/` as per-step GRIB2 files
+(`2t, 2d, 10u, 10v, sp, ssrd` at all steps; `mx2t3/mn2t3` at 3-hourly steps,
 `mx2t6/mn2t6` at 6-hourly steps). Re-running skips files already present and
-retries transient network failures. *Requires an internet connection.*
+retries transient network failures. *Requires an internet connection.* ECMWF
+keeps only the 12 most recent runs (about 2–3 days) online, so only recent
+dates can be downloaded.
+
+The script uses the ECMWF open-data API client (`ecmwf-opendata`), which is
+installed automatically with the conda environment. ECMWF allows anonymous
+access to its open forecast data. However, for improved reliability and a better
+quality of service, it is recommended that you register for an ECMWF account
+and obtain an API key by following the instructions provided in the ECMWF API
+documentation:
+[ECMWF API Client GitHub repository](https://github.com/ecmwf/ecmwf-opendata)
+and [ECMWF Web API documentation](https://www.ecmwf.int/en/computing/software/ecmwf-web-api).
+If the ECMWF portal is busy, set `download.source` to `"aws"`, `"azure"` or
+`"google"` to use one of ECMWF's cloud copies.
+
+> **Switching resolution?** Both resolutions save to the same
+> `ecmwf_forecasts_YYYYMMDD/` folder and skip files that already exist. Delete
+> that folder before re-downloading a date at the other resolution, otherwise
+> 0.1° and 0.25° steps will be mixed.
 
 ### 2. Build the WBGT input fields
 ```bash
@@ -147,9 +260,9 @@ Produces, for **Week 1** and **Week 2** of the forecast, into `plots/`:
 - **Category** (`plots/*_weekly_forecast_categories_*.png`) the weekly peak WBGT
   classified into operational heat-stress bands with work/rest guidance.
 
-Key settings at the top of the script: `VAR` (`WBGT_tmax` daytime or `WBGT_tmin`
-nighttime), `THRESHOLD` (exceedance level, °C), `EXTENT` domain of interest, and the `ADMIN0/ADMIN1`
-shapefiles. Weeks are derived automatically from the run date.
+The variables, threshold, heat-stress bands, domain, shapefiles and time zone
+are set in `config.json` (see *Configuration*). Weeks are derived automatically
+from the forecast date.
 
 ---
 
@@ -192,6 +305,9 @@ forecasts)**, produced by the European Centre for Medium-Range Weather Forecasts
 (ECMWF) with the Integrated Forecasting System (IFS).
 
 - **Source:** ECMWF https://www.ecmwf.int/en/forecasts/datasets/open-data
+- **Resolution:** 0.1° (~9 km, published from 20 October 2026) or 0.25°,
+  depending on `download.resolution` in `config.json`. Both come from the same IFS
+  high-resolution forecast.
 - **Licence:** Creative Commons Attribution 4.0 International (**CC BY 4.0**)
 https://creativecommons.org/licenses/by/4.0/
 

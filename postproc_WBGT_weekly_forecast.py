@@ -29,44 +29,49 @@ from matplotlib.path import Path as MplPath
 from matplotlib.patches import PathPatch, Patch
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
-from datetime import datetime, timedelta
+from datetime import timedelta
 import geopandas as gpd
 import regionmask
 import cmaps
 import os
+from config import CONFIG, FORECAST_DATE
 
 # -------------
 # User settings
 # --------------------------------------------------------------------------------
 # load shapefiles
-ADMIN0 = gpd.read_file("/data/shapefiles/gha/gha_admin0.shp").to_crs("EPSG:4326")
-ADMIN1 = gpd.read_file("/data/shapefiles/gha/gha_admin1.shp").to_crs("EPSG:4326")
+ADMIN0 = gpd.read_file(CONFIG["domain"]["admin0_shapefile"]).to_crs("EPSG:4326")
+ADMIN1 = gpd.read_file(CONFIG["domain"]["admin1_shapefile"]).to_crs("EPSG:4326")
 
-# exceedance threshold for freq. metric C  [degC]
-THRESHOLD = 29.0
+# exceedance threshold for freq. metric  [degC]
+THRESHOLD = CONFIG["postproc"]["threshold_degC"]
 
 # updated to postprocess both extremes at once; drop one from
 # the list to process it alone.
-VARIABLES = ["WBGT_tmax", "WBGT_tmin"]
+VARIABLES = CONFIG["postproc"]["variables"]
 
 # timeshift
-TZ_SHIFT_HOURS = 3          # UTC -> East Africa Time
+TZ_SHIFT_HOURS = CONFIG["run"]["timezone_offset_hours"]
 
 # domain extent
-EXTENT = [21, 52, -12.5, 23.5]
+EXTENT = [CONFIG["domain"]["lon_min"], CONFIG["domain"]["lon_max"],
+          CONFIG["domain"]["lat_min"], CONFIG["domain"]["lat_max"]]
 
 # operational heat-stress categories (WBGT, degC). Bands follow the widely
 # used occupational / sport WBGT flag system (ISO 7243-style reference
 # limits); adjust to your local guidance if needed.
-CAT_BOUNDS = [0, 25, 28, 30, 32, 60]
+CAT_BOUNDS = [0] + [c["upper"] for c in CONFIG["postproc"]["categories"]]
+
+DPI = CONFIG["postproc"]["dpi"]
+FORECAST_DIR = CONFIG["paths"]["forecast_dir"]
+PLOT_DIR = CONFIG["paths"]["plot_dir"]
 
 # -------------------------------------------------------------------------------
-today = datetime.now()
+today = FORECAST_DATE
 
 print(f"\nPost-processing forecasts for WBGT_forecast_output_{today.strftime('%Y-%m-%d')}.nc...")
 
-# input file (defaults to today's run; override as needed)
-NC_FILE = f"forecasts/WBGT_forecast_output_{today.strftime('%Y-%m-%d')}.nc"
+NC_FILE = os.path.join(FORECAST_DIR, f"WBGT_forecast_output_{today.strftime('%Y-%m-%d')}.nc")
 
 week1_start = today
 week1_end = today + timedelta(days=6)
@@ -89,12 +94,17 @@ MIN_STEPS_PER_DAY = 3
 
 proj = ccrs.PlateCarree()
 
+def _range_label(i):
+    if i == 0:
+        return f"< {CAT_BOUNDS[1]:g} °C"
+    if i == len(CAT_BOUNDS) - 2:
+        return f"≥ {CAT_BOUNDS[i]:g} °C"
+    return f"{CAT_BOUNDS[i]:g} - {CAT_BOUNDS[i + 1]:g} °C"
+
+
 CATEGORIES = [
-    ("Low",       "< 25 °C",     "normal activity",       "#4daf4a"),
-    ("Moderate",  "25 - 28 °C",  "stay hydrated",         "#ffff33"),
-    ("High",      "28 - 30 °C",  "limit exertion",        "#ff7f00"),
-    ("Very high", "30 - 32 °C",  "curtail outdoor work",  "#e41a1c"),
-    ("Extreme",   "≥ 32 °C",     "avoid outdoor work",    "#7f0000"),
+    (c["name"], _range_label(i), c["advice"], c["color"])
+    for i, c in enumerate(CONFIG["postproc"]["categories"])
 ]
 
 CAT_NAMES = [c[0] for c in CATEGORIES]
@@ -109,6 +119,11 @@ HEAT_CMAP = cmaps.gui_default(np.linspace(0, 1, 22))
 FREQ_CMAP = cmaps.prcp_1(np.linspace(0, 1, 17))
 FREQ_CMAP = ListedColormap(FREQ_CMAP[:-3])
 HEAT_CMAP = ListedColormap(HEAT_CMAP[2:])
+
+
+def _gridline_ticks(lo, hi):
+    step = 10 if hi - lo <= 40 else 20
+    return np.arange(np.ceil(lo / (step / 2)) * (step / 2), hi + 0.01, step)
 
 
 def add_map_features(ax):
@@ -131,8 +146,8 @@ def add_map_features(ax):
                       )
     gl.top_labels = False
     gl.right_labels = False
-    gl.xlocator = mticker.FixedLocator(np.arange(25, 56, 10))
-    gl.ylocator = mticker.FixedLocator(np.arange(-10, 21, 10))
+    gl.xlocator = mticker.FixedLocator(_gridline_ticks(EXTENT[0], EXTENT[1]))
+    gl.ylocator = mticker.FixedLocator(_gridline_ticks(EXTENT[2], EXTENT[3]))
 
 
 def _build_region_path():
@@ -251,9 +266,9 @@ def plot_summary(var, da, metrics):
                         hspace=0.15
                         )
 
-    out = f"plots/{horizon[var]}_weekly_forecast_summary_{today.strftime('%Y-%m-%d')}.png"
+    out = os.path.join(PLOT_DIR, f"{horizon[var]}_weekly_forecast_summary_{today.strftime('%Y-%m-%d')}.png")
     fig.savefig(out,
-                dpi=200,
+                dpi=DPI,
                 bbox_inches="tight"
                 )
     plt.close(fig)
@@ -340,13 +355,13 @@ def plot_categories(var, da, metrics):
     fig.suptitle(f"Weekly {horizon[var]} WBGT Heat Stress Outlooks",
                  fontsize=16, fontweight="bold")
 
-    out = f"plots/{horizon[var]}_weekly_forecast_categories_{today.strftime('%Y-%m-%d')}.png"
-    fig.savefig(out, dpi=200, bbox_inches="tight")
+    out = os.path.join(PLOT_DIR, f"{horizon[var]}_weekly_forecast_categories_{today.strftime('%Y-%m-%d')}.png")
+    fig.savefig(out, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
 
 
-os.makedirs('plots', exist_ok=True)
+os.makedirs(PLOT_DIR, exist_ok=True)
 
 for VAR in VARIABLES:
     if VAR not in ds:

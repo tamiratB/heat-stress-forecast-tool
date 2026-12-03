@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environments
+venv/
+.env/
+.conda/
+ecmwf_forecasts*
+
+# Scientific data
+*.nc
+*.nc4
+*.grib
+*.grb
+*.grb2
