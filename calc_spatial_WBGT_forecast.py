@@ -20,6 +20,7 @@ import numpy as np
 from datetime import datetime, timezone
 import wbgt_functions as wbgt
 import os
+from config import CONFIG, FORECAST_DATE, path
 
 # solver iteration size, MAX_ITER, should be
 # adjust based on numerical convergence requirement that highly depend on
@@ -142,8 +143,8 @@ def compute_gridded_wbgt(ds,
 
 if __name__ == "__main__":
 
-    print(f"Processing forecasts initialized on {datetime.now().strftime('%Y-%m-%d')}...")
-    nc_in = f"ecmwf_forecasts4wbgt_{datetime.now().strftime('%Y%m%d')}.nc"
+    print(f"Processing forecasts initialized on {FORECAST_DATE.strftime('%Y-%m-%d')}...")
+    nc_in = path("wbgt_input")
 
     ds = xr.open_dataset(
             nc_in,
@@ -155,8 +156,9 @@ if __name__ == "__main__":
         ds = ds.rename({"latitude": "lat"})
         ds = ds.rename({"longitude": "lon"})
 
-    os.makedirs('forecasts', exist_ok=True)
-    nc_out = f"forecasts/WBGT_forecast_output_{datetime.now().strftime("%Y-%m-%d")}.nc"
+    forecast_dir = CONFIG["paths"]["forecast_dir"]
+    os.makedirs(forecast_dir, exist_ok=True)
+    nc_out = os.path.join(forecast_dir, f"WBGT_forecast_output_{FORECAST_DATE.strftime('%Y-%m-%d')}.nc")
 
     compute_gridded_wbgt(ds,
                          nc_out,
