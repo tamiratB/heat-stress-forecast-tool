@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 =============================================================================
-Download surface GRIB2 files per timestep from ECMWF open-data (IFS 0.25 deg)
+Download surface GRIB2 files per timestep from ECMWF open-data (IFS 0.1 or 0.25 deg)
 Native output frequency: 0-144 h every 3 h, 150-360 h every 6 h
 Full documentation: https://github.com/ecmwf/ecmwf-opendata
 Developed by: @ICPAC
@@ -11,14 +11,14 @@ Developed by: @ICPAC
 import os
 from time import sleep
 from ecmwf.opendata import Client
-from datetime import datetime
+from config import CONFIG, FORECAST_DATE, path
 
 
 # forecast initialization
-forecast_date = datetime.now().strftime("%Y%m%d")
-time = "00"
+forecast_date = FORECAST_DATE.strftime("%Y%m%d")
+time = CONFIG["run"]["init_time"]
 
-output_dir = f"./ecmwf_forecasts_{forecast_date}/"
+output_dir = path("grib_dir")
 os.makedirs(output_dir, exist_ok=True)
 
 # base variables available at every step
@@ -43,9 +43,9 @@ def params_for_step(step):
 
 # initialize ECMWF client
 client = Client(
-    source='ecmwf',  # open data source
+    source=CONFIG["download"]["source"],  # open data source
     model="ifs",
-    resol="0p25",
+    resol=CONFIG["download"]["resolution"],
     preserve_request_order=False,
     infer_stream_keyword=True,
 )
